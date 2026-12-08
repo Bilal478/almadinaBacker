@@ -32,6 +32,11 @@ interface CustomerBalance {
 
 const paidSoFar = (s: Sale) => s.payments.reduce((sum, p) => sum + p.amount, 0)
 
+/** Date of the most recent payment: for a fully paid invoice, the day the money was paid back. */
+function lastPaymentDate(s: Sale): string | undefined {
+  return s.payments.reduce<string | undefined>((latest, p) => (!latest || p.date > latest ? p.date : latest), undefined)
+}
+
 /** Whole days since the sale date — how long the customer has owed it. */
 function daysOutstanding(date: string): number {
   const today = new Date(new Date().toISOString().slice(0, 10))
@@ -97,7 +102,20 @@ export function ReceivablesPage() {
 
   const invoiceColumns: DataTableColumn<Sale>[] = [
     { key: 'invoice', header: 'Invoice', sortValue: (s) => s.invoiceNo, render: (s) => <span className="font-semibold">{s.invoiceNo}</span> },
-    { key: 'date', header: 'Date', width: '110px', sortValue: (s) => s.date, render: (s) => formatDate(s.date) },
+    { key: 'date', header: 'Sale Date', width: '110px', sortValue: (s) => s.date, render: (s) => formatDate(s.date) },
+    {
+      key: 'paidOn',
+      header: 'Paid On',
+      width: '130px',
+      sortValue: lastPaymentDate,
+      render: (s) => {
+        const last = lastPaymentDate(s)
+        if (!last) return <span className="text-ink-faint">—</span>
+        // Still owing: show when the last part-payment came in, so it isn't mistaken for settled.
+        if (s.balanceDue > 0) return <span className="text-[11.5px] text-ink-faint">Last part: {formatDate(last)}</span>
+        return <span className="font-medium text-success">{formatDate(last)}</span>
+      },
+    },
     {
       key: 'customer',
       header: 'Customer',

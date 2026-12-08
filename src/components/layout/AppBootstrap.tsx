@@ -1,21 +1,21 @@
 import { useEffect, useState } from 'react'
 import { Outlet } from 'react-router-dom'
-import { useProductStore } from '@/store/productStore'
 import { useUnitStore } from '@/store/unitStore'
 import { useCategoryStore } from '@/store/categoryStore'
-import { useSupplierStore } from '@/store/supplierStore'
-import { useSalesStore } from '@/store/salesStore'
-import { useExpenseStore } from '@/store/expenseStore'
 import { useExpenseCategoryStore } from '@/store/expenseCategoryStore'
 import { useUserStore } from '@/store/userStore'
-import { useInventoryStore } from '@/store/inventoryStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { SHIFT_PERMISSIONS, useShiftStore } from '@/store/shiftStore'
 import { useAuthStore } from '@/store/authStore'
 
 /**
- * Fetches every reference list the app needs, once per login, so the rest of the app can read
- * from store caches synchronously — the same way it behaved against the old in-memory mock data.
+ * Fetches the small reference lists the app reads synchronously everywhere (units, categories,
+ * users/roles, settings, the open shift), once per login.
+ *
+ * The large, ever-growing data (products, sales, inventory batches, purchases, expenses) is
+ * deliberately NOT loaded here: every page that needs it fetches it on mount. Preloading it
+ * downloaded the whole history at login and then again when the landing page opened, which on a
+ * store with thousands of sales made sign-in take many seconds.
  */
 export function AppBootstrap() {
   const [ready, setReady] = useState(false)
@@ -25,15 +25,10 @@ export function AppBootstrap() {
     // Some of these 403 for lower-privilege roles (e.g. a counter user can't list expenses) —
     // that's expected, the corresponding route is permission-gated anyway, so swallow per-call.
     Promise.all([
-      useProductStore.getState().fetchAll(),
       useUnitStore.getState().fetchAll(),
       useCategoryStore.getState().fetchAll(),
-      useSupplierStore.getState().fetchAll(),
-      useSalesStore.getState().fetchAll(),
-      useExpenseStore.getState().fetchAll(),
       useExpenseCategoryStore.getState().fetchAll(),
       useUserStore.getState().fetchAll(),
-      useInventoryStore.getState().fetchAll(),
       useSettingsStore.getState().fetch(),
       // Whether this user has a drawer open decides what the POS shows first.
       useAuthStore.getState().hasAnyPermission(SHIFT_PERMISSIONS) ? useShiftStore.getState().fetchCurrent() : Promise.resolve(),

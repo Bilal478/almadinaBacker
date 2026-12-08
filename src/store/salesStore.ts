@@ -86,6 +86,14 @@ function toPaymentRecord(p: ApiSalePayment): SalePaymentRecord {
   }
 }
 
+/**
+ * Sales dated on or after `dateFrom` (YYYY-MM-DD), latest first. Unlike fetchAll, this neither
+ * downloads the whole history nor overwrites the shared `sales` cache that Reports relies on.
+ */
+export async function fetchSalesSince(dateFrom: string): Promise<Sale[]> {
+  return (await getAll<ApiSale>(`/sales?date_from=${dateFrom}`)).map(toSale)
+}
+
 export function toSale(s: ApiSale): Sale {
   return {
     id: String(s.id),
