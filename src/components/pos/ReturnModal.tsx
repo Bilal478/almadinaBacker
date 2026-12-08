@@ -6,8 +6,10 @@ import { useUiStore } from '@/store/uiStore'
 import { ApiError } from '@/lib/api'
 import { formatCurrency, formatQuantity } from '@/lib/format'
 import type { Sale } from '@/types'
+import { DrawerNotice, useCanRecordMoney } from '@/components/shifts/DrawerNotice'
 
 export function ReturnModal({ sale, onClose }: { sale: Sale | null; onClose: () => void }) {
+  const canRecordMoney = useCanRecordMoney()
   const createReturn = useSalesStore((s) => s.createReturn)
   const pushToast = useUiStore((s) => s.pushToast)
 
@@ -77,7 +79,7 @@ export function ReturnModal({ sale, onClose }: { sale: Sale | null; onClose: () 
           <Button variant="ghost" onClick={onClose} disabled={submitting}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={handleSubmit} disabled={submitting || !anyReturnable}>
+          <Button variant="primary" onClick={handleSubmit} disabled={submitting || !anyReturnable || !canRecordMoney}>
             {submitting ? 'Processing…' : `Record Return${totalRefund > 0 ? ` — ${formatCurrency(totalRefund)}` : ''}`}
           </Button>
         </>
@@ -85,6 +87,7 @@ export function ReturnModal({ sale, onClose }: { sale: Sale | null; onClose: () 
     >
       {sale && (
         <div className="space-y-3">
+          <DrawerNotice onNavigate={onClose} />
           {!anyReturnable && (
             <p className="rounded bg-panel-alt px-2.5 py-2 text-sm text-ink-faint">
               Every item on this sale has already been fully returned.

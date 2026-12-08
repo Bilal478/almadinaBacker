@@ -7,6 +7,8 @@ use App\Models\Unit;
 beforeEach(function () {
     seedPermissions();
     $this->manager = userWithPermissions(['manage_suppliers', 'manage_purchases', 'manage_supplier_payments', 'manage_products', 'view_supplier_balances']);
+    // Paying a supplier is money out of a drawer — it needs an open shift.
+    openShiftFor($this->manager);
 });
 
 test('creating a supplier works', function () {

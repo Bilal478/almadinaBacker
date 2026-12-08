@@ -22,6 +22,8 @@ interface AuthState {
   login: (username: string, password: string) => Promise<boolean>
   logout: () => Promise<void>
   hasPermission: (permission: PermissionKey) => boolean
+  /** True when the user has at least one of these permissions. */
+  hasAnyPermission: (permissions: PermissionKey[]) => boolean
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>
   updateProfile: (patch: { name: string; username: string; email?: string; phone?: string }) => Promise<void>
 }
@@ -91,6 +93,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   hasPermission: (permission) => {
     const { user } = get()
     return user ? user.permissions.includes(permission) : false
+  },
+
+  hasAnyPermission: (permissions) => {
+    const { user } = get()
+    return user ? permissions.some((p) => user.permissions.includes(p)) : false
   },
 
   changePassword: async (currentPassword, newPassword) => {

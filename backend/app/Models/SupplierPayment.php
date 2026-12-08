@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class SupplierPayment extends Model
 {
     protected $fillable = [
-        'supplier_id', 'amount', 'payment_date', 'reference', 'description', 'payment_method', 'created_by',
+        'supplier_id', 'amount', 'payment_date', 'reference', 'description', 'payment_method', 'created_by', 'shift_id',
     ];
 
     protected $casts = [

@@ -9,6 +9,8 @@ beforeEach(function () {
     seedPermissions();
     $this->cashier = userWithPermissions(['view_pos', 'create_sale']);
     $this->manager = userWithPermissions(['view_pos', 'create_sale', 'manage_receivables']);
+    openShiftFor($this->cashier);
+    openShiftFor($this->manager);
 
     $this->product = Product::factory()->create();
     app(ProductPriceService::class)->recordPrice($this->product, 30, 100, 100, '2026-01-01');
@@ -110,7 +112,9 @@ test('a return on an unpaid invoice reduces what the customer owes', function ()
     $sale = creditSale($this);
     $itemId = $sale->items()->first()->id;
 
-    $this->actingAs(userWithPermissions(['view_pos', 'create_sale', 'void_sale']))
+    $voider = userWithPermissions(['view_pos', 'create_sale', 'void_sale']);
+    openShiftFor($voider);
+    $this->actingAs($voider)
         ->postJson("/api/sales/{$sale->id}/return", ['items' => [['sale_item_id' => $itemId, 'quantity' => 1]]])
         ->assertSuccessful();
 

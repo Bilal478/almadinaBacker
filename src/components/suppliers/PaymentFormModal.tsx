@@ -5,10 +5,12 @@ import { useSupplierStore } from '@/store/supplierStore'
 import { useUiStore } from '@/store/uiStore'
 import { ApiError } from '@/lib/api'
 import type { PaymentMethod, Supplier } from '@/types'
+import { DrawerNotice, useCanRecordMoney } from '@/components/shifts/DrawerNotice'
 
 const METHODS: PaymentMethod[] = ['cash', 'card', 'bank_transfer', 'other']
 
 export function PaymentFormModal({ open, supplier, onClose }: { open: boolean; supplier: Supplier | null; onClose: () => void }) {
+  const canRecordMoney = useCanRecordMoney()
   const addSupplierPayment = useSupplierStore((s) => s.addSupplierPayment)
   const pushToast = useUiStore((s) => s.pushToast)
 
@@ -66,7 +68,7 @@ export function PaymentFormModal({ open, supplier, onClose }: { open: boolean; s
           <Button variant="ghost" onClick={onClose} disabled={submitting}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={handleSubmit} disabled={submitting}>
+          <Button variant="primary" onClick={handleSubmit} disabled={submitting || !canRecordMoney}>
             {submitting ? 'Saving…' : 'Save Payment'}
           </Button>
         </>
@@ -97,6 +99,7 @@ export function PaymentFormModal({ open, supplier, onClose }: { open: boolean; s
             ))}
           </select>
         </div>
+        <DrawerNotice onNavigate={onClose} />
         <div>
           <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-ink-faint">Date</label>
           <input

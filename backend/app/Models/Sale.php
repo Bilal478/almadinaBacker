@@ -13,6 +13,7 @@ class Sale extends Model
         'subtotal', 'discount', 'grand_total', 'total_cost', 'gross_profit',
         'amount_received', 'change_amount', 'status', 'printed_at',
         'is_credit', 'payment_status', 'balance_due', 'settled_at',
+        'shift_id', 'voided_at', 'voided_by', 'void_shift_id', 'void_cash_refund', 'void_other_refund',
     ];
 
     protected $casts = [
@@ -28,6 +29,9 @@ class Sale extends Model
         'is_credit' => 'boolean',
         'balance_due' => 'decimal:2',
         'settled_at' => 'datetime',
+        'voided_at' => 'datetime',
+        'void_cash_refund' => 'decimal:2',
+        'void_other_refund' => 'decimal:2',
     ];
 
     public function cashier(): BelongsTo

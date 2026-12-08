@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\SaleController;
 use App\Http\Controllers\Api\SaleReturnController;
 use App\Http\Controllers\Api\SettingsController;
+use App\Http\Controllers\Api\ShiftController;
 use App\Http\Controllers\Api\SupplierController;
 use App\Http\Controllers\Api\SupplierTypeController;
 use App\Http\Controllers\Api\UnitController;
@@ -106,6 +107,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/sales/{sale}/void', [SaleController::class, 'void']);
     Route::post('/sales/{sale}/mark-printed', [SaleController::class, 'markPrinted']);
     Route::post('/sales/{sale}/return', [SaleReturnController::class, 'store']);
+
+    // ---------- Cashier shifts (drawer sessions, cash reconciliation, handover) ----------
+    Route::get('/shifts/current', [ShiftController::class, 'current']);
+    Route::post('/shifts/open', [ShiftController::class, 'open']);
+    Route::post('/shifts/current/cash-movements', [ShiftController::class, 'cashMovement']);
+    Route::get('/shifts', [ShiftController::class, 'index']);
+    Route::get('/shifts/{shift}', [ShiftController::class, 'show']);
+    Route::post('/shifts/{shift}/close', [ShiftController::class, 'close']);
+    Route::post('/shifts/{shift}/reopen', [ShiftController::class, 'reopen']);
 
     // ---------- Pay-later (credit) invoices ----------
     Route::get('/credit-sales', [CreditSaleController::class, 'index']);

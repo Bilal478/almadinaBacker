@@ -10,6 +10,8 @@ import { useExpenseCategoryStore } from '@/store/expenseCategoryStore'
 import { useUserStore } from '@/store/userStore'
 import { useInventoryStore } from '@/store/inventoryStore'
 import { useSettingsStore } from '@/store/settingsStore'
+import { SHIFT_PERMISSIONS, useShiftStore } from '@/store/shiftStore'
+import { useAuthStore } from '@/store/authStore'
 
 /**
  * Fetches every reference list the app needs, once per login, so the rest of the app can read
@@ -33,6 +35,8 @@ export function AppBootstrap() {
       useUserStore.getState().fetchAll(),
       useInventoryStore.getState().fetchAll(),
       useSettingsStore.getState().fetch(),
+      // Whether this user has a drawer open decides what the POS shows first.
+      useAuthStore.getState().hasAnyPermission(SHIFT_PERMISSIONS) ? useShiftStore.getState().fetchCurrent() : Promise.resolve(),
     ].map((p) => p.catch(() => {}))).finally(() => {
       if (!cancelled) setReady(true)
       const storeName = useSettingsStore.getState().settings?.storeName

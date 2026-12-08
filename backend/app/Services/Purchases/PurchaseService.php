@@ -9,7 +9,9 @@ use App\Models\Supplier;
 use App\Models\SupplierPayment;
 use App\Services\Audit\AuditLogger;
 use App\Services\Inventory\InventoryService;
+use App\Services\Shifts\ShiftContext;
 use App\Services\Suppliers\SupplierLedgerService;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class PurchaseService
@@ -107,6 +109,8 @@ class PurchaseService
                     'reference' => $invoiceNo,
                     'description' => "Payment at time of purchase {$invoiceNo}",
                     'payment_method' => $data['payment_method'] ?? 'CASH',
+                    'created_by' => Auth::id(),
+                    'shift_id' => ShiftContext::forMoney('pay a supplier')?->id,
                 ]);
 
                 $this->ledger->appendEntry(

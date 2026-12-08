@@ -61,3 +61,10 @@ function seedPermissions(): void
 {
     test()->seed(\Database\Seeders\RolePermissionSeeder::class);
 }
+
+/** Starts a drawer shift for the user — every sale has to be rung up inside one. */
+function openShiftFor(\App\Models\User $user, float $openingCash = 0, ?string $counter = null): \App\Models\Shift
+{
+    test()->actingAs($user);
+    return app(\App\Services\Shifts\ShiftService::class)->open($user, ['opening_cash' => $openingCash, 'counter' => $counter ?? "Counter {$user->id}"]);
+}

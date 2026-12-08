@@ -10,6 +10,7 @@ import { useUiStore } from '@/store/uiStore'
 import { ApiError } from '@/lib/api'
 import { countableQty, formatCurrency, formatNumber } from '@/lib/format'
 import type { Product, Unit } from '@/types'
+import { DrawerNotice, useCanRecordMoney } from '@/components/shifts/DrawerNotice'
 
 interface LineDraft {
   productId: string
@@ -49,6 +50,7 @@ export function PurchaseFormModal({ open, onClose }: { open: boolean; onClose: (
   const [lines, setLines] = useState<LineDraft[]>([emptyLine()])
   const [quickAdd, setQuickAdd] = useState<{ lineIndex: number; query: string } | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const canRecordMoney = useCanRecordMoney()
 
   const comboRefs = useRef<Array<HTMLInputElement | null>>([])
   const qtyRefs = useRef<Array<HTMLInputElement | null>>([])
@@ -176,7 +178,7 @@ export function PurchaseFormModal({ open, onClose }: { open: boolean; onClose: (
             <Button variant="ghost" onClick={onClose} disabled={submitting}>
               Cancel
             </Button>
-            <Button variant="primary" onClick={handleSubmit} disabled={submitting}>
+            <Button variant="primary" onClick={handleSubmit} disabled={submitting || (paid > 0 && !canRecordMoney)}>
               {submitting ? 'Saving…' : 'Save Purchase'}
             </Button>
           </>
@@ -335,6 +337,7 @@ export function PurchaseFormModal({ open, onClose }: { open: boolean; onClose: (
             <div className={`text-[16px] font-bold ${remaining > 0 ? 'text-danger' : 'text-success'}`}>{formatCurrency(remaining)}</div>
           </div>
         </div>
+        {paid > 0 && <DrawerNotice onNavigate={onClose} />}
       </div>
       </Modal>
 

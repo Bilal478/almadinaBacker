@@ -7,6 +7,7 @@ import { useUiStore } from '@/store/uiStore'
 import { apiErrorMessage } from '@/lib/api'
 import { formatCurrency, formatDate } from '@/lib/format'
 import type { PaymentMethod, Sale } from '@/types'
+import { DrawerNotice, useCanRecordMoney } from '@/components/shifts/DrawerNotice'
 
 const METHODS: { key: PaymentMethod; label: string }[] = [
   { key: 'cash', label: 'Cash' },
@@ -17,6 +18,7 @@ const METHODS: { key: PaymentMethod; label: string }[] = [
 
 /** Records money received against a pay-later invoice — the full balance by default, or part of it. */
 export function ReceivePaymentModal({ sale, onClose, onReceived }: { sale: Sale | null; onClose: () => void; onReceived?: (sale: Sale) => void }) {
+  const canRecordMoney = useCanRecordMoney()
   const receivePayment = useSalesStore((s) => s.receivePayment)
   const pushToast = useUiStore((s) => s.pushToast)
 
@@ -77,13 +79,14 @@ export function ReceivePaymentModal({ sale, onClose, onReceived }: { sale: Sale 
           <Button variant="ghost" onClick={onClose} disabled={submitting}>
             Cancel
           </Button>
-          <Button variant="success" onClick={handleSubmit} disabled={submitting}>
+          <Button variant="success" onClick={handleSubmit} disabled={submitting || !canRecordMoney}>
             {submitting ? 'Saving…' : value >= sale.balanceDue ? 'Mark as Paid' : 'Record Partial Payment'}
           </Button>
         </>
       }
     >
       <div className="space-y-3">
+        <DrawerNotice onNavigate={onClose} />
         <div className="flex items-center justify-between rounded border border-warning/30 bg-warning-bg px-3 py-2">
           <span className="text-[12px] font-medium text-warning">Balance Due</span>
           <span className="text-base font-bold tabular-nums text-warning">{formatCurrency(sale.balanceDue)}</span>
