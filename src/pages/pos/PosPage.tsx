@@ -6,7 +6,6 @@ import { ReceiptModal } from '@/components/pos/ReceiptModal'
 import { useCartStore } from '@/store/cartStore'
 import { useSalesStore } from '@/store/salesStore'
 import { useProductStore } from '@/store/productStore'
-import { useInventoryStore } from '@/store/inventoryStore'
 import { useAuthStore, useCurrentUser } from '@/store/authStore'
 import { useShiftStore } from '@/store/shiftStore'
 import { StartShiftPanel } from '@/components/shifts/StartShiftPanel'
@@ -43,7 +42,6 @@ export function PosPage() {
 
   const completeSaleAction = useSalesStore((s) => s.completeSale)
   const fetchProducts = useProductStore((s) => s.fetchAll)
-  const fetchInventory = useInventoryStore((s) => s.fetchAll)
   const { user } = useCurrentUser()
   const pushToast = useUiStore((s) => s.pushToast)
   const canSell = useAuthStore((s) => s.hasPermission('create_sale'))
@@ -55,10 +53,11 @@ export function PosPage() {
 
   // Stock and prices must be current the moment a cashier opens the till — stale numbers
   // here mean overselling something that's actually out, or charging an old price.
+  // Stock and prices come with each product, so the POS needs no inventory batches. Products
+  // already in the cache stay on screen while this refresh runs in the background.
   useEffect(() => {
     fetchProducts()
-    fetchInventory()
-  }, [fetchProducts, fetchInventory])
+  }, [fetchProducts])
 
   async function handleCompleteSale() {
     if (submittingSale) return

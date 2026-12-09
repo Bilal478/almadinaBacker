@@ -112,6 +112,8 @@ interface ProductState {
   batchesByProduct: Record<string, Batch[]>
 
   fetchAll: () => Promise<void>
+  /** Re-reads just these products (e.g. the ones a sale just sold) and merges them into the cache. */
+  refreshProducts: (ids: string[]) => Promise<void>
   fetchPriceHistory: (productId: string) => Promise<void>
   fetchBatches: (productId: string) => Promise<void>
 
@@ -166,6 +168,13 @@ export const useProductStore = create<ProductState>((set, get) => ({
     set({ loading: true })
     const products = await getAll<ApiProduct>('/products')
     set({ products: products.map(toProduct), loading: false })
+  },
+
+  refreshProducts: async (ids) => {
+    const unique = [...new Set(ids)]
+    if (unique.length === 0) return
+    const fresh = new Map((await getAll<ApiProduct>(`/products?ids=${unique.join(',')}`)).map((p) => [String(p.id), toProduct(p)]))
+    set((state) => ({ products: state.products.map((p) => fresh.get(p.id) ?? p) }))
   },
 
   fetchPriceHistory: async (productId) => {

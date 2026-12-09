@@ -11,6 +11,16 @@ class ProductResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        // Lists load these via Product::withStockSummary(); a single product (show, after an
+        // update) falls back to querying its batches directly.
+        $attributes = $this->resource->getAttributes();
+        $stock = array_key_exists('stock_total', $attributes)
+            ? (float) ($attributes['stock_total'] ?? 0)
+            : $this->currentStock();
+        $nearestExpiry = array_key_exists('nearest_expiry_date', $attributes)
+            ? $attributes['nearest_expiry_date']
+            : $this->nearestExpiry();
+
         return [
             'id' => $this->id,
             'name' => $this->name,
@@ -28,9 +38,9 @@ class ProductResource extends JsonResource
             'low_stock_alert_qty' => $this->low_stock_alert_qty,
             'expiry_controlled' => (bool) $this->expiry_controlled,
             'status' => $this->status,
-            'available_stock' => $this->currentStock(),
-            'nearest_expiry' => $this->nearestExpiry(),
-            'is_low_stock' => $this->isLowStock(),
+            'available_stock' => $stock,
+            'nearest_expiry' => $nearestExpiry,
+            'is_low_stock' => $stock <= $this->low_stock_alert_qty,
         ];
     }
 }
