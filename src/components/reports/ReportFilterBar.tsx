@@ -5,6 +5,7 @@ import { SearchBar } from '@/components/common/SearchBar'
 import { useProductStore } from '@/store/productStore'
 import { useSupplierStore } from '@/store/supplierStore'
 import { useUserStore } from '@/store/userStore'
+import { localMonthStartIso, localTodayIso } from '@/lib/format'
 import type { SalePaymentMethod } from '@/types'
 
 export interface ReportFilters {
@@ -92,12 +93,18 @@ export function ReportFilterBar({ filters, onChange, show = {} }: ReportFilterBa
   )
 }
 
-export const DEFAULT_REPORT_FILTERS: ReportFilters = {
-  from: '2026-01-01',
-  to: '2026-12-31',
-  productId: 'All',
-  sellerId: 'All',
-  supplierId: 'All',
-  paymentMethod: 'All',
-  invoiceNo: '',
+/** Defaults to THIS MONTH (1st → today) — the same window the Dashboard's month card uses, so
+ *  opening Reports straight from the Dashboard shows the same numbers. Built fresh on every
+ *  call (not a module constant) so a till left open past midnight / month-end isn't stuck on
+ *  stale dates. */
+export function defaultReportFilters(range?: { from?: string | null; to?: string | null }): ReportFilters {
+  return {
+    from: range?.from || localMonthStartIso(),
+    to: range?.to || localTodayIso(),
+    productId: 'All',
+    sellerId: 'All',
+    supplierId: 'All',
+    paymentMethod: 'All',
+    invoiceNo: '',
+  }
 }

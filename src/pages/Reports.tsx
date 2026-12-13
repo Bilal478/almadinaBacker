@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import clsx from 'clsx'
 import { Download, Printer, CheckCircle2, Undo2 } from 'lucide-react'
 import { ReportTable } from '@/components/common/ReportTable'
-import { ReportFilterBar, DEFAULT_REPORT_FILTERS, type ReportFilters } from '@/components/reports/ReportFilterBar'
+import { useSearchParams } from 'react-router-dom'
+import { ReportFilterBar, defaultReportFilters, type ReportFilters } from '@/components/reports/ReportFilterBar'
 import { Button } from '@/components/common/Button'
 import { ReceiptModal } from '@/components/pos/ReceiptModal'
 import { ReturnModal } from '@/components/pos/ReturnModal'
@@ -45,8 +46,15 @@ function shownFiltersFor(tab: Tab) {
 }
 
 export function ReportsPage() {
-  const [tab, setTab] = useState<Tab>('sales')
-  const [filters, setFilters] = useState<ReportFilters>(DEFAULT_REPORT_FILTERS)
+  // ?tab=&from=&to= lets the Dashboard cards open Reports on exactly the window they summarise.
+  const [searchParams] = useSearchParams()
+  const [tab, setTab] = useState<Tab>(() => {
+    const t = searchParams.get('tab')
+    return TABS.some((x) => x.key === t) ? (t as Tab) : 'sales'
+  })
+  const [filters, setFilters] = useState<ReportFilters>(() =>
+    defaultReportFilters({ from: searchParams.get('from'), to: searchParams.get('to') }),
+  )
   const [reprintSale, setReprintSale] = useState<Sale | null>(null)
   const [returnSale, setReturnSale] = useState<Sale | null>(null)
   const [viewingSale, setViewingSale] = useState<Sale | null>(null)
@@ -132,15 +140,24 @@ export function ReportsPage() {
   // here is NET of returns: a returned unit's revenue/cost is backed out using the same
   // "returnedQty * unitPrice" the backend actually records as the refund (ReturnModal / the
   // SaleReturnService), so this always matches what a Return actually did to the sale.
+  //
+  // sale.discount = line discounts + the whole-bill discount (see SaleService). The whole-bill
+  // part isn't on any line, so it's spread across the sale's lines in proportion to each
+  // line's value — that way Σ line revenue of a sale = Grand Total − Returned, exactly the
+  // invoice's Net Total and the Dashboard's figure. (Ignoring it overstated sales/profit.)
   const saleLines = useMemo(
     () =>
-      filteredSales.flatMap((sale) =>
-        sale.items
+      filteredSales.flatMap((sale) => {
+        const lineBase = (i: (typeof sale.items)[number]) => i.qty * i.unitPrice - i.discount
+        const baseTotal = sale.items.reduce((s, i) => s + lineBase(i), 0)
+        const billDiscount = sale.discount - sale.items.reduce((s, i) => s + i.discount, 0)
+        return sale.items
           .filter((i) => filters.productId === 'All' || i.productId === filters.productId)
           .map((item) => {
             const netQty = item.qty - item.returnedQty
             const returnedAmount = item.returnedQty * item.unitPrice
-            const revenue = item.qty * item.unitPrice - item.discount - returnedAmount
+            const billShare = baseTotal > 0 && billDiscount > 0 ? (billDiscount * lineBase(item)) / baseTotal : 0
+            const revenue = lineBase(item) - billShare - returnedAmount
             const cost = netQty * item.unitCost
             return {
               saleId: sale.id,
@@ -155,8 +172,8 @@ export function ReportsPage() {
               cost,
               profit: revenue - cost,
             }
-          }),
-      ),
+          })
+      }),
     [filteredSales, filters.productId],
   )
 

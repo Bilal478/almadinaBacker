@@ -178,7 +178,7 @@ class InventoryService
             $quantity,
             (float) $product->current_purchase_cost,
             'ADJ-' . now()->format('YmdHis'),
-            now()->toDateString(),
+            now(config('app.business_timezone'))->toDateString(),
         );
         $this->recordMovement($product->id, $newBatch->id, $movementType, $quantity, (float) $newBatch->unit_cost, null, null, $reason);
     }

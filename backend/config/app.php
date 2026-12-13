@@ -67,6 +67,11 @@ return [
 
     'timezone' => 'UTC',
 
+    // The shop's local timezone — used ONLY to decide a record's business DATE (sale_date,
+    // return/payment dates, "today" on the dashboard). Timestamps stay in UTC above. Without
+    // this, a sale rung up at 1 AM Pakistan time was dated the previous day (still UTC day).
+    'business_timezone' => env('BUSINESS_TIMEZONE', 'Asia/Karachi'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

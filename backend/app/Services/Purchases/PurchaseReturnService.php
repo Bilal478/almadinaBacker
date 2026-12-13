@@ -31,7 +31,7 @@ class PurchaseReturnService
             $purchaseReturn = PurchaseReturn::create([
                 'purchase_id' => $purchase->id,
                 'supplier_id' => $purchase->supplier_id,
-                'return_date' => $data['return_date'] ?? now()->toDateString(),
+                'return_date' => $data['return_date'] ?? now(config('app.business_timezone'))->toDateString(),
                 'reason' => $data['reason'] ?? null,
                 'total_amount' => 0,
                 'created_by' => Auth::id(),
