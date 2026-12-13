@@ -123,6 +123,8 @@ export function toSale(s: ApiSale): Sale {
   }
 }
 
+let salesRequestSeq = 0
+
 export type CreditSaleFilter = 'outstanding' | 'settled' | 'all'
 
 interface SalesState {
@@ -132,7 +134,12 @@ interface SalesState {
   creditSales: Sale[]
   creditLoading: boolean
 
-  fetchAll: () => Promise<void>
+  /** The date window `sales` currently holds (Reports' From–To). */
+  range: { from: string; to: string } | null
+  /** Loads completed + voided sales for a date range (only that window — the full history is
+   *  16+ pages and took ~10 s). With no argument, reloads the last range (used after a
+   *  return/void so Reports refreshes the same window). */
+  fetchAll: (range?: { from: string; to: string }) => Promise<void>
   fetchCreditSales: (status: CreditSaleFilter) => Promise<void>
   receivePayment: (
     saleId: string,
@@ -161,16 +168,25 @@ interface SalesState {
   ) => Promise<{ totalRefund: number }>
 }
 
-export const useSalesStore = create<SalesState>((set) => ({
+export const useSalesStore = create<SalesState>((set, get) => ({
   sales: [],
   loading: false,
   creditSales: [],
   creditLoading: false,
 
-  fetchAll: async () => {
-    set({ loading: true })
-    const sales = await getAll<ApiSale>('/sales')
-    set({ sales: sales.map(toSale), loading: false })
+  range: null,
+  fetchAll: async (range) => {
+    const r = range ?? get().range
+    const reqId = ++salesRequestSeq
+    set({ loading: true, range: r })
+    try {
+      const qs = r ? `?date_from=${r.from}&date_to=${r.to}` : ''
+      const sales = await getAll<ApiSale>(`/sales${qs}`)
+      // A newer request (dates changed meanwhile) wins — never let a slow old one overwrite it.
+      if (reqId === salesRequestSeq) set({ sales: sales.map(toSale) })
+    } finally {
+      if (reqId === salesRequestSeq) set({ loading: false })
+    }
   },
 
   fetchCreditSales: async (status) => {

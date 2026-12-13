@@ -80,16 +80,30 @@ export function ReportsPage() {
   const expenses = useExpenseStore((s) => s.expenses)
   const fetchExpenses = useExpenseStore((s) => s.fetchAll)
 
+  const salesLoading = useSalesStore((s) => s.loading)
+  const [productsReady, setProductsReady] = useState(false)
+
   useEffect(() => {
-    // Sales after products: each sale line takes its unit from the product cache as it's
-    // converted, and products are no longer preloaded at login.
+    // Each sale line takes its unit from the product cache as it's converted, so sales wait
+    // for products once; after that, only the sales window is refetched.
     fetchProducts()
       .catch(() => {})
-      .then(() => fetchSales())
+      .then(() => setProductsReady(true))
     fetchInventory()
     fetchSuppliers()
     fetchExpenses()
-  }, [fetchSales, fetchProducts, fetchInventory, fetchSuppliers, fetchExpenses])
+  }, [fetchProducts, fetchInventory, fetchSuppliers, fetchExpenses])
+
+  // Only the selected date window is downloaded (the full history took ~10 s), and it's
+  // refetched whenever From/To change.
+  useEffect(() => {
+    if (!productsReady || !filters.from || !filters.to) return
+    fetchSales({ from: filters.from, to: filters.to }).catch(() =>
+      pushToast('error', 'Could not load sales for this date range.'),
+    )
+  }, [productsReady, filters.from, filters.to, fetchSales, pushToast])
+
+  const loadingSales = !productsReady || salesLoading
 
   // Switching to a tab that doesn't show a given filter's control clears that filter, so it
   // can never keep silently narrowing this tab's numbers with no visible way to tell why.
@@ -284,6 +298,9 @@ export function ReportsPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        {loadingSales && (
+          <div className="col-span-full text-[12px] text-ink-faint">Loading sales for the selected dates…</div>
+        )}
         <SummaryTile label="Total Sales (Net of Returns)" value={formatCurrency(totalRevenue)} />
         <SummaryTile label="Total Cost (COGS)" value={formatCurrency(totalCost)} />
         <SummaryTile label="Gross Profit" value={formatCurrency(totalProfit)} tone="success" />
@@ -296,6 +313,7 @@ export function ReportsPage() {
           <ReportTable
             keyField={(r) => r.id}
             rows={filteredSales}
+            emptyMessage={loadingSales ? 'Loading sales…' : undefined}
             onRowClick={(r) => setViewingSale(r)}
             totals={[
               '',

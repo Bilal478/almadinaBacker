@@ -1,10 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, ArrowRight, Banknote, PackageX, ShoppingCart, TrendingUp, Truck } from 'lucide-react'
-import { fetchSalesSince } from '@/store/salesStore'
-import type { Sale } from '@/types'
-import { useProductStore } from '@/store/productStore'
-import { useSupplierStore } from '@/store/supplierStore'
 import { useCurrentUser } from '@/store/authStore'
 import { api } from '@/lib/api'
 import { formatCurrency, formatDate } from '@/lib/format'
@@ -25,58 +21,47 @@ interface DashboardSummary {
 
 export function DashboardPage() {
   const { user, role } = useCurrentUser()
-  // Only this month's sales: every figure and list below is today / this month, and this page is
-  // where everyone lands after login, so pulling the full sales history here made sign-in slow.
-  const [fetchedSales, setMonthSales] = useState<Sale[]>([])
-  const sales = useMemo(() => fetchedSales.filter((s2) => s2.status === 'completed'), [fetchedSales])
-  const products = useProductStore((s) => s.products)
-  const fetchProducts = useProductStore((s) => s.fetchAll)
-  const getStock = useProductStore((s) => s.getStock)
-  const suppliers = useSupplierStore((s) => s.suppliers)
-  const fetchSuppliers = useSupplierStore((s) => s.fetchSuppliers)
-  const getOutstanding = useSupplierStore((s) => s.getOutstanding)
+  const [data, setData] = useState<DashboardSummary | null>(null)
+  const [error, setError] = useState(false)
 
-  const today = todayIso()
-  const monthPrefix = today.slice(0, 7)
+  useEffect(() => {
+    let alive = true
+    api
+      .get<DashboardSummary>('/dashboard/summary')
+      .then((d) => alive && setData(d))
+      .catch(() => alive && setError(true))
+    return () => {
+      alive = false
+    }
+  }, [])
+
   const canViewFinancials = role?.permissions.includes('view_reports')
   const canViewSupplierBalances = role?.permissions.includes('view_supplier_balances')
 
-  useEffect(() => {
-    let cancelled = false
-    // Roles without view_reports get a 403 from /sales; the cards just show zero for them.
-    fetchSalesSince(`${monthPrefix}-01`)
-      .then((rows) => {
-        if (!cancelled) setMonthSales(rows)
-      })
-      .catch(() => {})
-    fetchProducts().catch(() => {})
-    if (canViewSupplierBalances) fetchSuppliers().catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [monthPrefix, fetchProducts, fetchSuppliers, canViewSupplierBalances])
-
-  // Net of returns — a returned unit's revenue/cost is backed out using the same
-  // "returnedQty * unitPrice/unitCost" the backend actually applies for a return, so these
-  // figures always match what a Return actually did (see Reports.tsx for the same formula).
-  function netRevenue(s: (typeof sales)[number]) {
-    return s.grandTotal - s.items.reduce((sum, i) => sum + i.returnedQty * i.unitPrice, 0)
-  }
-  function netCost(s: (typeof sales)[number]) {
-    return s.items.reduce((sum, i) => sum + (i.qty - i.returnedQty) * i.unitCost, 0)
+  if (!data) {
+    return (
+      <div className="flex flex-col gap-3">
+        <div className="rounded border border-border bg-panel px-4 py-3">
+          <div className="text-[15px] font-semibold text-ink">Welcome back, {user?.name?.split(' ')[0]}</div>
+          <div className="text-xs text-ink-faint">{error ? 'Could not load the dashboard — please refresh.' : 'Loading…'}</div>
+        </div>
+      </div>
+    )
   }
 
-  const todaySales = sales.filter((s) => s.date === today)
-  const todayRevenue = todaySales.reduce((sum, s) => sum + netRevenue(s), 0)
-  const todayCount = todaySales.length
+  const today = data.today
+  const monthStart = data.month_start
+  const todayCount = data.today_sales.count
+  const todayRevenue = data.today_sales.revenue
+  const monthRevenue = data.month_sales.revenue
+  const monthProfit = monthRevenue - (data.month_sales.cost ?? 0)
+  const monthCount = data.month_sales.count
+  const lowStockProducts = data.low_stock.items
+  const lowStockCount = data.low_stock.count
+  const suppliers = data.suppliers?.with_balance ?? []
+  const supplierCount = data.suppliers?.count ?? 0
+  const totalOutstanding = data.suppliers?.total_outstanding ?? 0
 
-  const monthSales = sales.filter((s) => s.date.startsWith(monthPrefix))
-  const monthRevenue = monthSales.reduce((sum, s) => sum + netRevenue(s), 0)
-  const monthCost = monthSales.reduce((sum, s) => sum + netCost(s), 0)
-  const monthProfit = monthRevenue - monthCost
-
-  const lowStockProducts = products.filter((p) => p.status === 'active' && getStock(p.id) <= p.lowStockLevel)
-  const totalOutstanding = suppliers.reduce((sum, s) => sum + getOutstanding(s.id), 0)
 
   return (
     <div className="flex flex-col gap-3">
