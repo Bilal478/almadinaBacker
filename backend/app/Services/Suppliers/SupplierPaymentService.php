@@ -19,7 +19,7 @@ class SupplierPaymentService
             $payment = SupplierPayment::create([
                 'supplier_id' => $supplier->id,
                 'amount' => $data['amount'],
-                'payment_date' => $data['payment_date'] ?? now()->toDateString(),
+                'payment_date' => $data['payment_date'] ?? now(config('app.business_timezone'))->toDateString(),
                 'reference' => $data['reference'] ?? null,
                 'description' => $data['description'] ?? null,
                 'payment_method' => $data['payment_method'] ?? 'CASH',

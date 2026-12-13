@@ -24,7 +24,7 @@ class ProductPriceService
     ): ProductPrice {
         $price = ProductPrice::create([
             'product_id' => $product->id,
-            'effective_from' => $effectiveFrom ?? now()->toDateString(),
+            'effective_from' => $effectiveFrom ?? now(config('app.business_timezone'))->toDateString(),
             'purchase_cost' => $purchaseCost,
             'customer_price' => $customerPrice,
             'retailer_price' => $retailerPrice,

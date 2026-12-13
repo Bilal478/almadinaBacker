@@ -9,7 +9,8 @@ class DashboardController extends Controller
 {
     public function summary(DashboardService $service)
     {
-        $this->authorize('view_pos');
+        // Every signed-in user lands on the Dashboard. The service itself withholds cost/profit
+        // (view_reports) and supplier balances (view_supplier_balances) from roles without them.
         return $this->success($service->summary());
     }
 }

@@ -1,60 +1,66 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, ArrowRight, Banknote, PackageX, ShoppingCart, TrendingUp, Truck } from 'lucide-react'
-import { useSalesStore } from '@/store/salesStore'
-import { useProductStore } from '@/store/productStore'
-import { useSupplierStore } from '@/store/supplierStore'
 import { useCurrentUser } from '@/store/authStore'
+import { api } from '@/lib/api'
 import { formatCurrency, formatDate } from '@/lib/format'
 
-function todayIso() {
-  return new Date().toISOString().slice(0, 10)
+/** GET /dashboard/summary — every figure is computed server-side in a few SQL aggregates
+ *  (see DashboardService), using the same net-of-returns formulas as the Reports page. The page
+ *  used to download every sale and product ever recorded just to total these, which made it
+ *  slower with every sale. */
+interface DashboardSummary {
+  today: string
+  month_start: string
+  today_sales: { count: number; revenue: number; cost: number }
+  month_sales: { count: number; revenue: number; cost?: number }
+  low_stock: { count: number; items: { id: string; name: string; code: string; stock: number; low_stock_level: number }[] }
+  recent_sales: { id: string; invoice_no: string; sale_date: string; cashier_name: string | null; returned: number; net_total: number }[]
+  suppliers?: { count: number; total_outstanding: number; with_balance: { id: string; name: string; outstanding: number }[] }
 }
 
 export function DashboardPage() {
   const { user, role } = useCurrentUser()
-  const allSales = useSalesStore((s) => s.sales)
-  const fetchSales = useSalesStore((s) => s.fetchAll)
-  const sales = useMemo(() => allSales.filter((s2) => s2.status === 'completed'), [allSales])
-  const products = useProductStore((s) => s.products)
-  const fetchProducts = useProductStore((s) => s.fetchAll)
-  const getStock = useProductStore((s) => s.getStock)
-  const suppliers = useSupplierStore((s) => s.suppliers)
-  const fetchSuppliers = useSupplierStore((s) => s.fetchAll)
-  const getOutstanding = useSupplierStore((s) => s.getOutstanding)
+  const [data, setData] = useState<DashboardSummary | null>(null)
+  const [error, setError] = useState(false)
 
   useEffect(() => {
-    fetchSales()
-    fetchProducts()
-    fetchSuppliers()
-  }, [fetchSales, fetchProducts, fetchSuppliers])
-
-  // Net of returns — a returned unit's revenue/cost is backed out using the same
-  // "returnedQty * unitPrice/unitCost" the backend actually applies for a return, so these
-  // figures always match what a Return actually did (see Reports.tsx for the same formula).
-  function netRevenue(s: (typeof sales)[number]) {
-    return s.grandTotal - s.items.reduce((sum, i) => sum + i.returnedQty * i.unitPrice, 0)
-  }
-  function netCost(s: (typeof sales)[number]) {
-    return s.items.reduce((sum, i) => sum + (i.qty - i.returnedQty) * i.unitCost, 0)
-  }
-
-  const today = todayIso()
-  const todaySales = sales.filter((s) => s.date === today)
-  const todayRevenue = todaySales.reduce((sum, s) => sum + netRevenue(s), 0)
-  const todayCount = todaySales.length
-
-  const monthPrefix = today.slice(0, 7)
-  const monthSales = sales.filter((s) => s.date.startsWith(monthPrefix))
-  const monthRevenue = monthSales.reduce((sum, s) => sum + netRevenue(s), 0)
-  const monthCost = monthSales.reduce((sum, s) => sum + netCost(s), 0)
-  const monthProfit = monthRevenue - monthCost
-
-  const lowStockProducts = products.filter((p) => p.status === 'active' && getStock(p.id) <= p.lowStockLevel)
-  const totalOutstanding = suppliers.reduce((sum, s) => sum + getOutstanding(s.id), 0)
+    let alive = true
+    api
+      .get<DashboardSummary>('/dashboard/summary')
+      .then((d) => alive && setData(d))
+      .catch(() => alive && setError(true))
+    return () => {
+      alive = false
+    }
+  }, [])
 
   const canViewFinancials = role?.permissions.includes('view_reports')
   const canViewSupplierBalances = role?.permissions.includes('view_supplier_balances')
+
+  if (!data) {
+    return (
+      <div className="flex flex-col gap-3">
+        <div className="rounded border border-border bg-panel px-4 py-3">
+          <div className="text-[15px] font-semibold text-ink">Welcome back, {user?.name?.split(' ')[0]}</div>
+          <div className="text-xs text-ink-faint">{error ? 'Could not load the dashboard — please refresh.' : 'Loading…'}</div>
+        </div>
+      </div>
+    )
+  }
+
+  const today = data.today
+  const monthStart = data.month_start
+  const todayCount = data.today_sales.count
+  const todayRevenue = data.today_sales.revenue
+  const monthRevenue = data.month_sales.revenue
+  const monthProfit = monthRevenue - (data.month_sales.cost ?? 0)
+  const monthCount = data.month_sales.count
+  const lowStockProducts = data.low_stock.items
+  const lowStockCount = data.low_stock.count
+  const suppliers = data.suppliers?.with_balance ?? []
+  const supplierCount = data.suppliers?.count ?? 0
+  const totalOutstanding = data.suppliers?.total_outstanding ?? 0
 
   return (
     <div className="flex flex-col gap-3">
@@ -64,15 +70,30 @@ export function DashboardPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard icon={ShoppingCart} label="Today's Sales" value={todayCount.toString()} sub={formatCurrency(todayRevenue)} tone="brand" />
+        {/* Cards open Reports on the SAME date range they summarise, so the numbers match. */}
+        <StatCard
+          icon={ShoppingCart}
+          label="Today's Sales"
+          value={todayCount.toString()}
+          sub={formatCurrency(todayRevenue)}
+          tone="brand"
+          to={canViewFinancials ? `/reports?tab=sales&from=${today}&to=${today}` : undefined}
+        />
         {canViewFinancials ? (
-          <StatCard icon={TrendingUp} label="This Month's Profit" value={formatCurrency(monthProfit)} sub={`Revenue ${formatCurrency(monthRevenue)}`} tone="success" />
+          <StatCard
+            icon={TrendingUp}
+            label="This Month's Gross Profit"
+            value={formatCurrency(monthProfit)}
+            sub={`Revenue ${formatCurrency(monthRevenue)} · before expenses`}
+            tone="success"
+            to={`/reports?tab=profit&from=${monthStart}&to=${today}`}
+          />
         ) : (
-          <StatCard icon={TrendingUp} label="This Month's Sales" value={formatCurrency(monthRevenue)} sub={`${monthSales.length} transactions`} tone="success" />
+          <StatCard icon={TrendingUp} label="This Month's Sales" value={formatCurrency(monthRevenue)} sub={`${monthCount} transactions`} tone="success" />
         )}
-        <StatCard icon={PackageX} label="Low Stock Items" value={lowStockProducts.length.toString()} sub="Need restocking" tone="warning" />
+        <StatCard icon={PackageX} label="Low Stock Items" value={lowStockCount.toString()} sub="Need restocking" tone="warning" />
         {canViewSupplierBalances && (
-          <StatCard icon={Banknote} label="Supplier Payables" value={formatCurrency(totalOutstanding)} sub={`${suppliers.length} suppliers`} tone="danger" />
+          <StatCard icon={Banknote} label="Supplier Payables" value={formatCurrency(totalOutstanding)} sub={`${supplierCount} suppliers`} tone="danger" />
         )}
       </div>
 
@@ -89,15 +110,15 @@ export function DashboardPage() {
           </div>
           <div className="divide-y divide-border">
             {lowStockProducts.length === 0 && <div className="p-4 text-center text-sm text-ink-faint">All stock levels are healthy.</div>}
-            {lowStockProducts.slice(0, 6).map((p) => (
+            {lowStockProducts.map((p) => (
               <div key={p.id} className="flex items-center justify-between px-3 py-2 text-sm">
                 <div>
                   <div className="font-medium text-ink">{p.name}</div>
                   <div className="text-[11px] text-ink-faint">{p.code}</div>
                 </div>
                 <div className="text-right">
-                  <div className="font-bold text-warning">{getStock(p.id)} left</div>
-                  <div className="text-[11px] text-ink-faint">Threshold: {p.lowStockLevel}</div>
+                  <div className="font-bold text-warning">{p.stock} left</div>
+                  <div className="text-[11px] text-ink-faint">Threshold: {p.low_stock_level}</div>
                 </div>
               </div>
             ))}
@@ -117,18 +138,19 @@ export function DashboardPage() {
             )}
           </div>
           <div className="divide-y divide-border">
-            {sales.slice(0, 6).map((s) => {
-              const returned = s.grandTotal - netRevenue(s)
+            {data.recent_sales.length === 0 && <div className="p-4 text-center text-sm text-ink-faint">No sales yet.</div>}
+            {data.recent_sales.map((s) => {
+              const returned = s.returned
               return (
                 <div key={s.id} className="flex items-center justify-between px-3 py-2 text-sm">
                   <div>
-                    <div className="font-medium text-ink">{s.invoiceNo}</div>
+                    <div className="font-medium text-ink">{s.invoice_no}</div>
                     <div className="text-[11px] text-ink-faint">
-                      {s.cashierName} &middot; {formatDate(s.date)}
+                      {s.cashier_name} &middot; {formatDate(s.sale_date)}
                       {returned > 0 && <span className="text-danger"> &middot; {formatCurrency(returned)} returned</span>}
                     </div>
                   </div>
-                  <div className="font-bold text-ink">{formatCurrency(netRevenue(s))}</div>
+                  <div className="font-bold text-ink">{formatCurrency(s.net_total)}</div>
                 </div>
               )
             })}
@@ -148,12 +170,10 @@ export function DashboardPage() {
             </Link>
           </div>
           <div className="grid grid-cols-2 gap-px bg-border md:grid-cols-3">
-            {suppliers
-              .filter((s) => getOutstanding(s.id) > 0)
-              .map((s) => (
+            {suppliers.map((s) => (
                 <div key={s.id} className="bg-panel px-3 py-2">
                   <div className="text-sm font-medium text-ink">{s.name}</div>
-                  <div className="text-sm font-bold text-danger">{formatCurrency(getOutstanding(s.id))}</div>
+                  <div className="text-sm font-bold text-danger">{formatCurrency(s.outstanding)}</div>
                 </div>
               ))}
           </div>
@@ -169,12 +189,14 @@ function StatCard({
   value,
   sub,
   tone,
+  to,
 }: {
   icon: typeof ShoppingCart
   label: string
   value: string
   sub: string
   tone: 'brand' | 'success' | 'warning' | 'danger'
+  to?: string
 }) {
   const toneClasses = {
     brand: 'bg-brand-50 text-brand-700',
@@ -183,14 +205,22 @@ function StatCard({
     danger: 'bg-danger-bg text-danger',
   }[tone]
 
-  return (
-    <div className="rounded border border-border bg-panel p-3">
+  const body = (
+    <>
       <div className={`mb-2 inline-flex h-8 w-8 items-center justify-center rounded ${toneClasses}`}>
         <Icon size={16} />
       </div>
       <div className="text-[11px] font-medium uppercase tracking-wide text-ink-faint">{label}</div>
       <div className="text-[18px] font-bold text-ink">{value}</div>
       <div className="text-[11px] text-ink-faint">{sub}</div>
-    </div>
+    </>
+  )
+
+  return to ? (
+    <Link to={to} className="block rounded border border-border bg-panel p-3 transition-colors hover:border-brand-600">
+      {body}
+    </Link>
+  ) : (
+    <div className="rounded border border-border bg-panel p-3">{body}</div>
   )
 }

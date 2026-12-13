@@ -33,7 +33,7 @@ class SaleService
         }
 
         $priceTier = $data['price_tier'] ?? 'customer';
-        $saleDate = $data['sale_date'] ?? now()->toDateString();
+        $saleDate = $data['sale_date'] ?? now(config('app.business_timezone'))->toDateString();
         $cashierId = $data['cashier_id'] ?? Auth::id();
 
         return DB::transaction(function () use ($data, $priceTier, $saleDate, $cashierId) {

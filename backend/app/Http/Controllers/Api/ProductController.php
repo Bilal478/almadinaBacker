@@ -173,7 +173,7 @@ class ProductController extends Controller
                     quantity: $openingQty,
                     unitCost: (float) $request->purchase_cost,
                     batchNumber: 'OPENING-' . $product->sku,
-                    purchaseDate: now()->toDateString(),
+                    purchaseDate: now(config('app.business_timezone'))->toDateString(),
                     expiryDate: $request->opening_expiry_date,
                 );
             }

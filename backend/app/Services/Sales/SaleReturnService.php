@@ -33,7 +33,7 @@ class SaleReturnService
 
             $saleReturn = SaleReturn::create([
                 'sale_id' => $sale->id,
-                'return_date' => $data['return_date'] ?? now()->toDateString(),
+                'return_date' => $data['return_date'] ?? now(config('app.business_timezone'))->toDateString(),
                 'reason' => $data['reason'] ?? null,
                 'total_refund' => 0,
                 'restocked' => $restock,

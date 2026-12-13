@@ -60,6 +60,19 @@ export function formatQty(qty: number): string {
   return formatNumber(qty)
 }
 
+/** Today as YYYY-MM-DD in the shop's LOCAL time. toISOString() is UTC, which in Pakistan
+ *  (UTC+5) still says "yesterday" until 5 AM — so never use it for "today". */
+export function localTodayIso(): string {
+  const d = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+/** First day of the current local month, YYYY-MM-01. */
+export function localMonthStartIso(): string {
+  return `${localTodayIso().slice(0, 7)}-01`
+}
+
 export function formatDate(iso: string): string {
   const d = new Date(iso)
   return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })

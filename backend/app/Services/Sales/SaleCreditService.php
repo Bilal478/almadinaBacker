@@ -50,7 +50,7 @@ class SaleCreditService
                 'payment_method' => $data['payment_method'] ?? 'CASH',
                 'amount' => $amount,
                 'reference' => $data['reference'] ?? null,
-                'payment_date' => $data['payment_date'] ?? now()->toDateString(),
+                'payment_date' => $data['payment_date'] ?? now(config('app.business_timezone'))->toDateString(),
                 'created_by' => Auth::id(),
             ]);
 
