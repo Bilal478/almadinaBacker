@@ -15,6 +15,7 @@ final class Permissions
             'create_sale' => 'Create Sale',
             'void_sale' => 'Void Sale',
             'manage_receivables' => 'Manage Pay-Later Invoices',
+            'manage_shifts' => 'Manage All Shifts',
         ],
         'Products & Inventory' => [
             'view_products' => 'View Products',

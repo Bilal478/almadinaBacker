@@ -7,6 +7,7 @@ use App\Services\Products\ProductPriceService;
 beforeEach(function () {
     seedPermissions();
     $this->cashier = userWithPermissions(['view_pos', 'create_sale']);
+    openShiftFor($this->cashier);
 });
 
 function stockedProduct(): Product

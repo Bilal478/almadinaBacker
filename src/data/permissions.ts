@@ -13,6 +13,8 @@ export const PERMISSION_GROUPS: { group: string; items: PermissionDef[] }[] = [
       { key: 'view_pos', label: 'View POS', group: 'Point of Sale' },
       { key: 'create_sale', label: 'Create Sale', group: 'Point of Sale' },
       { key: 'void_sale', label: 'Void Sale', group: 'Point of Sale' },
+      { key: 'manage_receivables', label: 'Manage Pay-Later Invoices', group: 'Point of Sale' },
+      { key: 'manage_shifts', label: 'Manage All Shifts', group: 'Point of Sale' },
     ],
   },
   {

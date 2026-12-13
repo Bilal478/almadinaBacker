@@ -6,8 +6,9 @@ import { ReceiptModal } from '@/components/pos/ReceiptModal'
 import { useCartStore } from '@/store/cartStore'
 import { useSalesStore } from '@/store/salesStore'
 import { useProductStore } from '@/store/productStore'
-import { useInventoryStore } from '@/store/inventoryStore'
-import { useCurrentUser } from '@/store/authStore'
+import { useAuthStore, useCurrentUser } from '@/store/authStore'
+import { useShiftStore } from '@/store/shiftStore'
+import { StartShiftPanel } from '@/components/shifts/StartShiftPanel'
 import { useUiStore } from '@/store/uiStore'
 import { usePrinterSettingsStore } from '@/store/printerSettingsStore'
 import { warmUpQz } from '@/lib/qzTray'
@@ -41,16 +42,22 @@ export function PosPage() {
 
   const completeSaleAction = useSalesStore((s) => s.completeSale)
   const fetchProducts = useProductStore((s) => s.fetchAll)
-  const fetchInventory = useInventoryStore((s) => s.fetchAll)
   const { user } = useCurrentUser()
   const pushToast = useUiStore((s) => s.pushToast)
+  const canSell = useAuthStore((s) => s.hasPermission('create_sale'))
+  const shift = useShiftStore((s) => s.current)
+  const shiftLoaded = useShiftStore((s) => s.loaded)
+  const fetchShift = useShiftStore((s) => s.fetchCurrent)
+  // Every sale belongs to a drawer: until this cashier has started a shift, the till is closed.
+  const needsShift = canSell && shiftLoaded && !shift
 
   // Stock and prices must be current the moment a cashier opens the till — stale numbers
   // here mean overselling something that's actually out, or charging an old price.
+  // Stock and prices come with each product, so the POS needs no inventory batches. Products
+  // already in the cache stay on screen while this refresh runs in the background.
   useEffect(() => {
     fetchProducts()
-    fetchInventory()
-  }, [fetchProducts, fetchInventory])
+  }, [fetchProducts])
 
   async function handleCompleteSale() {
     if (submittingSale) return
@@ -99,6 +106,8 @@ export function PosPage() {
       )
     } catch (e) {
       pushToast('error', e instanceof ApiError ? e.message : 'Failed to complete sale.')
+      // e.g. a manager closed this shift from another terminal — show the start-shift screen.
+      if (e instanceof ApiError && e.code === 'NO_OPEN_SHIFT') fetchShift().catch(() => {})
     } finally {
       setSubmittingSale(false)
     }
@@ -112,12 +121,14 @@ export function PosPage() {
     pushToast('info', 'Sale held. Resume it anytime from Held Sales.')
   }
 
+  // Also re-runs when the start-shift screen gives way to the till.
   useEffect(() => {
     searchRef.current?.focus()
-  }, [])
+  }, [needsShift])
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
+      if (needsShift) return
       if (e.key === 'F2') {
         e.preventDefault()
         searchRef.current?.focus()
@@ -146,6 +157,10 @@ export function PosPage() {
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   })
+
+  if (needsShift) {
+    return <StartShiftPanel />
+  }
 
   return (
     <div className="flex h-full min-h-0 gap-3">

@@ -250,6 +250,7 @@ export type PermissionKey =
   | 'create_sale'
   | 'void_sale'
   | 'manage_receivables'
+  | 'manage_shifts'
   | 'view_products'
   | 'manage_products'
   | 'manage_inventory'

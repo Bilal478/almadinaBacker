@@ -2,8 +2,9 @@ import { ShieldAlert } from 'lucide-react'
 import type { PermissionKey } from '@/types'
 import { useAuthStore } from '@/store/authStore'
 
-export function RequirePermission({ permission, children }: { permission: PermissionKey; children: React.ReactNode }) {
-  const allowed = useAuthStore((s) => s.hasPermission(permission))
+/** `permission` may be a list, meaning any one of them is enough. */
+export function RequirePermission({ permission, children }: { permission: PermissionKey | PermissionKey[]; children: React.ReactNode }) {
+  const allowed = useAuthStore((s) => (Array.isArray(permission) ? s.hasAnyPermission(permission) : s.hasPermission(permission)))
 
   if (!allowed) {
     return (

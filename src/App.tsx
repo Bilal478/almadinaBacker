@@ -11,6 +11,9 @@ import { LoginPage } from '@/pages/Login'
 import { DashboardPage } from '@/pages/Dashboard'
 import { PosPage } from '@/pages/pos/PosPage'
 import { ReceivablesPage } from '@/pages/Receivables'
+import { MyShiftPage } from '@/pages/MyShift'
+import { SHIFT_PERMISSIONS } from '@/store/shiftStore'
+import { ShiftsPage } from '@/pages/Shifts'
 import { ProductsPage } from '@/pages/Products'
 import { BarcodeLabelsPage } from '@/pages/BarcodeLabels'
 import { CategoriesPage } from '@/pages/Categories'
@@ -57,6 +60,22 @@ export default function App() {
               element={
                 <RequirePermission permission="view_pos">
                   <PosPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="/my-shift"
+              element={
+                <RequirePermission permission={SHIFT_PERMISSIONS}>
+                  <MyShiftPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="/shifts"
+              element={
+                <RequirePermission permission="manage_shifts">
+                  <ShiftsPage />
                 </RequirePermission>
               }
             />

@@ -19,11 +19,14 @@ export function CategoriesPage() {
   const updateCategory = useCategoryStore((s) => s.updateCategory)
   const setCategoryStatus = useCategoryStore((s) => s.setCategoryStatus)
   const products = useProductStore((s) => s.products)
+  const fetchProducts = useProductStore((s) => s.fetchAll)
   const pushToast = useUiStore((s) => s.pushToast)
 
   useEffect(() => {
     fetchCategories()
-  }, [fetchCategories])
+    // For the per-row product counts — no longer preloaded at login.
+    fetchProducts()
+  }, [fetchCategories, fetchProducts])
 
   const [query, setQuery] = useState('')
   const [formOpen, setFormOpen] = useState(false)
