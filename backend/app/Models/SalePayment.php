@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SalePayment extends Model
 {
-    protected $fillable = ['sale_id', 'payment_method', 'amount', 'reference', 'payment_date', 'created_by'];
+    protected $fillable = ['sale_id', 'payment_method', 'amount', 'reference', 'payment_date', 'created_by', 'shift_id'];
 
     protected $casts = [
         'amount' => 'decimal:2',

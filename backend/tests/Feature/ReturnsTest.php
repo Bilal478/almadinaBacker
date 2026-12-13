@@ -9,6 +9,7 @@ use App\Services\Sales\SaleService;
 beforeEach(function () {
     seedPermissions();
     $this->user = userWithPermissions(['view_pos', 'create_sale', 'void_sale', 'manage_purchases', 'view_supplier_balances']);
+    openShiftFor($this->user);
 });
 
 test('a partial sale return restocks only the returned quantity and blocks over-returning', function () {

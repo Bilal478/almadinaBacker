@@ -1,4 +1,5 @@
 import type { PermissionKey } from '@/types'
+import { SHIFT_PERMISSIONS } from '@/store/shiftStore'
 import {
   LayoutDashboard,
   ShoppingCart,
@@ -17,18 +18,23 @@ import {
   FolderTree,
   Barcode,
   HandCoins,
+  Clock,
+  History,
 } from 'lucide-react'
 
 export interface NavItem {
   to: string
   label: string
   icon: typeof LayoutDashboard
-  permission?: PermissionKey
+  /** One permission, or a list meaning "any of these". */
+  permission?: PermissionKey | PermissionKey[]
 }
 
 export const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/pos', label: 'POS / Sales', icon: ShoppingCart, permission: 'view_pos' },
+  { to: '/my-shift', label: 'My Shift', icon: Clock, permission: SHIFT_PERMISSIONS },
+  { to: '/shifts', label: 'Shift History', icon: History, permission: 'manage_shifts' },
   { to: '/pay-later', label: 'Pay Later', icon: HandCoins, permission: 'manage_receivables' },
   { to: '/products', label: 'Products', icon: Package, permission: 'view_products' },
   { to: '/barcode-labels', label: 'Barcode Labels', icon: Barcode, permission: 'view_products' },

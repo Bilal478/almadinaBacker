@@ -18,11 +18,14 @@ export function UnitsPage() {
   const updateUnit = useUnitStore((s) => s.updateUnit)
   const setUnitStatus = useUnitStore((s) => s.setUnitStatus)
   const products = useProductStore((s) => s.products)
+  const fetchProducts = useProductStore((s) => s.fetchAll)
   const pushToast = useUiStore((s) => s.pushToast)
 
   useEffect(() => {
     fetchUnits()
-  }, [fetchUnits])
+    // For the per-row product counts — no longer preloaded at login.
+    fetchProducts()
+  }, [fetchUnits, fetchProducts])
 
   const [query, setQuery] = useState('')
   const [formOpen, setFormOpen] = useState(false)

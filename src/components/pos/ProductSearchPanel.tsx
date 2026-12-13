@@ -16,12 +16,17 @@ function isTextEntry(el: Element | null): boolean {
   return (el as HTMLElement).isContentEditable
 }
 
+/** Rows drawn at once. Search and barcode lookup still cover every product; this only caps how
+ *  many result rows are put on screen, since rendering thousands of rows is what makes it lag. */
+const MAX_VISIBLE_ROWS = 100
+
 export const ProductSearchPanel = forwardRef<HTMLInputElement, object>(function ProductSearchPanel(_props, ref) {
   const [query, setQuery] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
   useImperativeHandle(ref, () => inputRef.current as HTMLInputElement)
   const [category, setCategory] = useState<string>('All')
   const products = useProductStore((s) => s.products)
+  const loadingProducts = useProductStore((s) => s.loading)
   const addProduct = useCartStore((s) => s.addProduct)
   const pushToast = useUiStore((s) => s.pushToast)
 
@@ -133,12 +138,17 @@ export const ProductSearchPanel = forwardRef<HTMLInputElement, object>(function 
       <div className="flex-1 overflow-y-auto">
         {filtered.length === 0 && (
           <div className="flex h-full items-center justify-center p-8 text-center text-sm text-ink-faint">
-            No products match your search.
+            {loadingProducts && products.length === 0 ? 'Loading products…' : 'No products match your search.'}
           </div>
         )}
-        {filtered.map((p) => (
+        {filtered.slice(0, MAX_VISIBLE_ROWS).map((p) => (
           <ProductResultRow key={p.id} product={p} />
         ))}
+        {filtered.length > MAX_VISIBLE_ROWS && (
+          <div className="px-3 py-2 text-center text-[11.5px] text-ink-faint">
+            Showing {MAX_VISIBLE_ROWS} of {filtered.length} products — type a name, SKU or scan to narrow down.
+          </div>
+        )}
       </div>
     </div>
   )

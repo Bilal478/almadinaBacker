@@ -86,6 +86,14 @@ function toPaymentRecord(p: ApiSalePayment): SalePaymentRecord {
   }
 }
 
+/**
+ * Sales dated on or after `dateFrom` (YYYY-MM-DD), latest first. Unlike fetchAll, this neither
+ * downloads the whole history nor overwrites the shared `sales` cache that Reports relies on.
+ */
+export async function fetchSalesSince(dateFrom: string): Promise<Sale[]> {
+  return (await getAll<ApiSale>(`/sales?date_from=${dateFrom}`)).map(toSale)
+}
+
 export function toSale(s: ApiSale): Sale {
   return {
     id: String(s.id),
@@ -212,13 +220,15 @@ export const useSalesStore = create<SalesState>((set) => ({
       }),
     )
     set((state) => ({ sales: [sale, ...state.sales] }))
-    // The sale consumed stock server-side — refresh products/batches so every screen reflects it.
-    // Deliberately not awaited: the sale is already saved, and making the cashier wait for a full
-    // product + inventory reload before the receipt appears was the main delay at checkout. The
-    // backend still validates stock on the next sale, so a second of stale numbers is harmless.
-    Promise.all([useProductStore.getState().fetchAll(), useInventoryStore.getState().fetchAll()]).catch((err) =>
-      console.error('Background stock refresh after sale failed:', err),
-    )
+    // The sale consumed stock server-side — refresh the stock of just the products it sold.
+    // Reloading the whole catalogue (and every inventory batch) after each sale doesn't scale to
+    // thousands of products; the Products/Inventory screens reload their own data when opened.
+    // Deliberately not awaited: the sale is already saved, and the backend still validates stock
+    // on the next sale, so a second of stale numbers is harmless.
+    useProductStore
+      .getState()
+      .refreshProducts(input.items.map((i) => i.productId))
+      .catch((err) => console.error('Background stock refresh after sale failed:', err))
     return sale
   },
 

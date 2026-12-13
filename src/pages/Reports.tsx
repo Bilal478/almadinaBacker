@@ -73,8 +73,11 @@ export function ReportsPage() {
   const fetchExpenses = useExpenseStore((s) => s.fetchAll)
 
   useEffect(() => {
-    fetchSales()
+    // Sales after products: each sale line takes its unit from the product cache as it's
+    // converted, and products are no longer preloaded at login.
     fetchProducts()
+      .catch(() => {})
+      .then(() => fetchSales())
     fetchInventory()
     fetchSuppliers()
     fetchExpenses()

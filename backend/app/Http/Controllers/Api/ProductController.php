@@ -24,7 +24,11 @@ class ProductController extends Controller
     {
         $this->authorize('view_products');
 
-        $query = Product::with(self::WITH);
+        $query = Product::with(self::WITH)->withStockSummary();
+        // Comma-separated ids: lets the POS refresh just the products a sale touched.
+        if ($request->filled('ids')) {
+            $query->whereIn('id', array_filter(array_map('intval', explode(',', (string) $request->ids))));
+        }
         if ($request->filled('category_id')) {
             $query->where('category_id', $request->category_id);
         }
@@ -45,6 +49,7 @@ class ProductController extends Controller
 
         $q = trim((string) $request->query('q', ''));
         $products = Product::with(self::WITH)
+            ->withStockSummary()
             ->where('status', 'active')
             ->when($q !== '', function ($query) use ($q) {
                 $query->where(function ($query) use ($q) {

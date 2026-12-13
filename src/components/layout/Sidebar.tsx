@@ -27,7 +27,7 @@ export function Sidebar() {
       </div>
 
       <nav className="flex-1 overflow-y-auto py-2">
-        {NAV_ITEMS.filter((item) => !item.permission || hasPermission(item.permission)).map((item) => (
+        {NAV_ITEMS.filter((item) => !item.permission || (Array.isArray(item.permission) ? item.permission.some(hasPermission) : hasPermission(item.permission))).map((item) => (
           <NavLink
             key={item.to}
             to={item.to}

@@ -13,8 +13,10 @@ import { useUiStore } from '@/store/uiStore'
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/format'
 import { ApiError, apiErrorMessage } from '@/lib/api'
 import type { Expense } from '@/types'
+import { DrawerNotice, useCanRecordMoney } from '@/components/shifts/DrawerNotice'
 
 export function ExpensesPage() {
+  const canRecordMoney = useCanRecordMoney()
   const expenses = useExpenseStore((s) => s.expenses)
   const voidedExpenses = useExpenseStore((s) => s.voidedExpenses)
   const fetchExpenses = useExpenseStore((s) => s.fetchAll)
@@ -241,7 +243,7 @@ export function ExpensesPage() {
             <Button variant="ghost" onClick={() => setFormOpen(false)} disabled={submitting}>
               Cancel
             </Button>
-            <Button variant="primary" onClick={handleSubmit} disabled={submitting}>
+            <Button variant="primary" onClick={handleSubmit} disabled={submitting || !canRecordMoney}>
               {submitting ? 'Saving…' : 'Save Expense'}
             </Button>
           </>
@@ -302,6 +304,7 @@ export function ExpensesPage() {
             <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-ink-faint">Amount</label>
             <input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} className={selectClass + ' w-full'} />
           </div>
+          <DrawerNotice onNavigate={() => setFormOpen(false)} />
         </div>
       </Modal>
 

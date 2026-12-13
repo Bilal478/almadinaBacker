@@ -6,7 +6,10 @@ use App\Exceptions\BusinessException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreExpenseRequest;
 use App\Models\Expense;
+use App\Models\Shift;
 use App\Services\Audit\AuditLogger;
+use App\Services\Shifts\ShiftContext;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 
 class ExpenseController extends Controller
@@ -44,7 +47,11 @@ class ExpenseController extends Controller
     public function store(StoreExpenseRequest $request)
     {
         $this->authorize('manage_expenses');
-        $expense = Expense::create($request->validated() + ['status' => 'active', 'created_by' => $request->user()->id]);
+        $expense = DB::transaction(fn () => Expense::create($request->validated() + [
+            'status' => 'active',
+            'created_by' => $request->user()->id,
+            'shift_id' => ShiftContext::forMoney('record an expense')?->id,
+        ]));
         AuditLogger::log('created', 'expenses', 'expense', $expense->id, null, $expense->toArray());
         return $this->success($expense->load(['category', 'createdBy']), 'Expense recorded', 201);
     }
@@ -52,6 +59,7 @@ class ExpenseController extends Controller
     public function update(StoreExpenseRequest $request, Expense $expense)
     {
         $this->authorize('manage_expenses');
+        $this->guardClosedShift($expense, $request->validated());
         $old = $expense->toArray();
         $expense->update($request->validated());
         AuditLogger::log('updated', 'expenses', 'expense', $expense->id, $old, $expense->fresh()->toArray());
@@ -76,5 +84,30 @@ class ExpenseController extends Controller
         ]);
         AuditLogger::log('voided', 'expenses', 'expense', $expense->id, $old, $expense->fresh()->toArray());
         return $this->success($expense->load(['category', 'createdBy', 'voidedBy']), 'Expense voided');
+    }
+
+    /**
+     * A closed shift's cash has been counted and handed over: changing the amount or tender
+     * of one of its expenses would silently make that reconciliation wrong. Fixing a mistake
+     * means voiding it and recording the correct expense, so both steps are on record.
+     */
+    private function guardClosedShift(Expense $expense, array $changes): void
+    {
+        if (!$expense->shift_id) {
+            return;
+        }
+        $shift = Shift::find($expense->shift_id);
+        if (!$shift || $shift->isOpen()) {
+            return;
+        }
+        $amountChanged = isset($changes['amount']) && round((float) $changes['amount'], 2) !== round((float) $expense->amount, 2);
+        $methodChanged = isset($changes['payment_method']) && $changes['payment_method'] !== $expense->payment_method;
+        if ($amountChanged || $methodChanged) {
+            throw new BusinessException(
+                "This expense belongs to closed shift {$shift->shift_no}. Void it and record a new one instead of changing the amount or payment method.",
+                'SHIFT_CLOSED',
+                409,
+            );
+        }
     }
 }

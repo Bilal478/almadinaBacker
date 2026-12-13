@@ -147,6 +147,8 @@ interface SupplierState {
   loading: boolean
 
   fetchAll: () => Promise<void>
+  /** Just the supplier list (with outstanding balances): skips fetchAll's full purchase history. */
+  fetchSuppliers: () => Promise<void>
   fetchLedger: (supplierId: string) => Promise<void>
 
   getSupplier: (id: string) => Supplier | undefined
@@ -194,6 +196,11 @@ export const useSupplierStore = create<SupplierState>((set, get) => ({
       purchases: purchases.map(toPurchase),
       loading: false,
     })
+  },
+
+  fetchSuppliers: async () => {
+    const suppliers = (await getAll<ApiSupplier>('/suppliers')).map(toSupplier)
+    set({ suppliers })
   },
 
   fetchLedger: async (supplierId) => {

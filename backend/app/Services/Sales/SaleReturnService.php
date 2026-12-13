@@ -8,6 +8,7 @@ use App\Models\SaleItem;
 use App\Models\SaleReturn;
 use App\Services\Audit\AuditLogger;
 use App\Services\Inventory\InventoryService;
+use App\Services\Shifts\ShiftContext;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -38,6 +39,7 @@ class SaleReturnService
                 'total_refund' => 0,
                 'restocked' => $restock,
                 'created_by' => Auth::id(),
+                'shift_id' => ShiftContext::forMoney('process a return')?->id,
             ]);
 
             $totalRefund = 0.0;
@@ -72,8 +74,16 @@ class SaleReturnService
                 $totalRefund += $lineRefund;
             }
 
-            $saleReturn->update(['total_refund' => round($totalRefund, 2)]);
-            $this->credit->applyReturn($sale, round($totalRefund, 2));
+            // On a pay-later invoice the return first comes off what is still owed; only the
+            // rest is money actually handed back, in the tender the customer paid with.
+            $totalRefund = round($totalRefund, 2);
+            $creditAdjustment = $this->credit->applyReturn($sale, $totalRefund);
+            $saleReturn->update([
+                'total_refund' => $totalRefund,
+                'credit_adjustment' => $creditAdjustment,
+                'refund_amount' => round($totalRefund - $creditAdjustment, 2),
+                'refund_method' => $sale->payments()->orderBy('id')->value('payment_method') ?? 'CASH',
+            ]);
 
             AuditLogger::log('created', 'sale_returns', 'sale_return', $saleReturn->id, null, $saleReturn->fresh()->toArray());
 

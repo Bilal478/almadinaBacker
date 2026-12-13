@@ -9,6 +9,7 @@ use App\Models\Sale;
 use App\Models\SalePayment;
 use App\Services\Audit\AuditLogger;
 use App\Services\Inventory\InventoryService;
+use App\Services\Shifts\ShiftContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -37,10 +38,14 @@ class SaleService
         $cashierId = $data['cashier_id'] ?? Auth::id();
 
         return DB::transaction(function () use ($data, $priceTier, $saleDate, $cashierId) {
+            // Every sale is rung up at a drawer. (No authenticated user = seeders/console.)
+            $shift = ShiftContext::forMoney('make a sale');
+
             $sale = Sale::create([
                 'invoice_no' => $this->generateInvoiceNo($saleDate),
                 'sale_date' => $saleDate,
-                'counter' => $data['counter'] ?? Auth::user()?->counter,
+                'shift_id' => $shift?->id,
+                'counter' => $shift?->counter ?? $data['counter'] ?? Auth::user()?->counter,
                 'cashier_id' => $cashierId,
                 'customer_name' => isset($data['customer_name']) ? trim($data['customer_name']) : null,
                 'customer_phone' => $data['customer_phone'] ?? null,
@@ -139,6 +144,7 @@ class SaleService
                     'reference' => $data['payment_reference'] ?? null,
                     'payment_date' => $sale->sale_date,
                     'created_by' => Auth::id(),
+                    'shift_id' => $shift?->id,
                 ]);
             }
 
@@ -148,7 +154,12 @@ class SaleService
         });
     }
 
-    /** Reverses a completed sale: restocks every line's exact batches, then marks it voided. */
+    /**
+     * Reverses a completed sale: restocks every line's exact batches, then marks it voided.
+     * Whatever the customer actually paid (less anything already refunded through returns)
+     * is handed back, and that refund is recorded against the voiding user's open shift so
+     * the drawer reconciles.
+     */
     public function void(Sale $sale): Sale
     {
         if ($sale->status !== 'completed') {
@@ -156,16 +167,47 @@ class SaleService
         }
 
         return DB::transaction(function () use ($sale) {
+            $sale = Sale::whereKey($sale->id)->lockForUpdate()->firstOrFail();
+            if ($sale->status !== 'completed') {
+                throw new BusinessException('Only a completed sale can be voided.', 'VALIDATION_ERROR');
+            }
+            $shift = ShiftContext::forMoney('void a sale');
+
             foreach ($sale->items as $item) {
                 $this->inventory->restockFromSaleItem($item, (float) $item->quantity, 'sale', $sale->id);
             }
 
+            [$cashRefund, $otherRefund] = $this->voidRefunds($sale);
+
             $old = $sale->toArray();
-            $sale->update(['status' => 'voided']);
+            $sale->update([
+                'status' => 'voided',
+                'voided_at' => now(),
+                'voided_by' => Auth::id(),
+                'void_shift_id' => $shift?->id,
+                'void_cash_refund' => $cashRefund,
+                'void_other_refund' => $otherRefund,
+            ]);
             AuditLogger::log('voided', 'sales', 'sale', $sale->id, $old, $sale->fresh()->toArray());
 
             return $sale->fresh(['items.product', 'payments', 'cashier']);
         });
+    }
+
+    /**
+     * [cash, non-cash] still held from this sale: everything paid on it, less what returns
+     * have already refunded in each tender.
+     *
+     * @return array{0: float, 1: float}
+     */
+    private function voidRefunds(Sale $sale): array
+    {
+        $paidCash = (float) $sale->payments()->where('payment_method', 'CASH')->sum('amount');
+        $paidOther = (float) $sale->payments()->where('payment_method', '!=', 'CASH')->sum('amount');
+        $refundedCash = (float) $sale->returns()->where('refund_method', 'CASH')->sum('refund_amount');
+        $refundedOther = (float) $sale->returns()->where('refund_method', '!=', 'CASH')->sum('refund_amount');
+
+        return [max(0, round($paidCash - $refundedCash, 2)), max(0, round($paidOther - $refundedOther, 2))];
     }
 
     /**

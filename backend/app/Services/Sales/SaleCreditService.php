@@ -6,6 +6,7 @@ use App\Exceptions\BusinessException;
 use App\Models\Sale;
 use App\Models\SalePayment;
 use App\Services\Audit\AuditLogger;
+use App\Services\Shifts\ShiftContext;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -52,6 +53,7 @@ class SaleCreditService
                 'reference' => $data['reference'] ?? null,
                 'payment_date' => $data['payment_date'] ?? now()->toDateString(),
                 'created_by' => Auth::id(),
+                'shift_id' => ShiftContext::forMoney('take a payment')?->id,
             ]);
 
             $sale->balance_due = $balance - $amount;
@@ -68,16 +70,21 @@ class SaleCreditService
      * Goods returned against an invoice that hasn't been fully paid yet come off what the
      * customer owes, rather than being refunded in cash they never paid. Anything beyond the
      * outstanding balance is a genuine refund of money already collected.
+     *
+     * @return float the part of the return taken off the balance due (not paid out)
      */
-    public function applyReturn(Sale $sale, float $returnAmount): void
+    public function applyReturn(Sale $sale, float $returnAmount): float
     {
         $sale = Sale::whereKey($sale->id)->lockForUpdate()->first();
         if (!$sale || !$sale->is_credit || (float) $sale->balance_due <= 0) {
-            return;
+            return 0.0;
         }
 
-        $sale->balance_due = (float) $sale->balance_due - min($returnAmount, (float) $sale->balance_due);
+        $applied = round(min($returnAmount, (float) $sale->balance_due), 2);
+        $sale->balance_due = (float) $sale->balance_due - $applied;
         $sale->syncPaymentStatus();
         $sale->save();
+
+        return $applied;
     }
 }
